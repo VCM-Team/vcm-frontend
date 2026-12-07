@@ -85,25 +85,35 @@ export default function PrivacyPolicyPage() {
                 applicable law.
             </p>
 
-            <h2>9. Children’s Privacy</h2>
+            <h2>9. Applicant Privacy and Use of AI</h2>
+            <p>
+                VCM takes reasonable steps to protect your personal data and may use AI to help review applications.
+                Our recruitment team reviews AI-assisted assessments and uses human judgment in every selection
+                decision. With your consent, we may keep your contact details and relevant profile information to
+                contact you during recruitment and, if you separately agree, about future roles that match your
+                profile. You may withdraw your consent at any time by emailing{" "}
+                <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+            </p>
+
+            <h2>10. Children’s Privacy</h2>
             <p>
                 Our website and services are intended for businesses and are not directed to children under 16. We do
                 not knowingly collect personal information from children.
             </p>
 
-            <h2>10. Third-Party Links</h2>
+            <h2>11. Third-Party Links</h2>
             <p>
                 Our website may contain links to third-party websites, such as LinkedIn. We are not responsible for the
                 privacy practices of those websites, and we encourage you to review their policies.
             </p>
 
-            <h2>11. Changes to This Policy</h2>
+            <h2>12. Changes to This Policy</h2>
             <p>
                 We may update this Privacy Policy from time to time. When we do, we will update the “Last updated” date
                 at the top of this page.
             </p>
 
-            <h2>12. Contact Us</h2>
+            <h2>13. Contact Us</h2>
             <p>
                 If you have any questions about this Privacy Policy, contact us at{" "}
                 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or through our{" "}
