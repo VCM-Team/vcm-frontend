@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { contactSchema } from "@/src/shared/lib/contact-schema";
+import { verifyRecaptcha } from "@/src/shared/lib/verify-recaptcha";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -15,7 +16,12 @@ const escapeHtml = (value: string) =>
 
 export async function POST(req: Request) {
     try {
-        const parsed = contactSchema.safeParse(await req.json());
+        const body = await req.json();
+
+        // El token no forma parte del schema del formulario, se saca aparte
+        const { recaptchaToken, ...formData } = body ?? {};
+
+        const parsed = contactSchema.safeParse(formData);
 
         if (!parsed.success) {
             return NextResponse.json({ error: "Invalid data" }, { status: 400 });
@@ -26,6 +32,15 @@ export async function POST(req: Request) {
         // honeypot: si viene relleno, es un bot
         if (website) {
             return NextResponse.json({ success: true }, { status: 201 });
+        }
+
+        const humanOk = await verifyRecaptcha(recaptchaToken, "contact_form");
+
+        if (!humanOk) {
+            return NextResponse.json(
+                { error: "Verification failed" },
+                { status: 400 },
+            );
         }
 
         const name = escapeHtml(`${firstName} ${lastName}`);

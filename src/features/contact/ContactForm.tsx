@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Field from "@/src/shared/components/ui/Field";
 import { contactSchema } from "@/src/shared/lib/contact-schema";
+import {useRecaptcha} from "@/src/shared/lib/use-recaptcha";
 
 // Solo en este formulario: el consentimiento SMS es obligatorio.
 // contactSchema (compartido con book-demo y la API) no cambia.
@@ -26,6 +27,7 @@ const LEGAL_LINK = "font-semibold text-fg underline underline-offset-2 hover:tex
 export default function ContactForm() {
     const [status, setStatus] = useState<Status>("idle");
     const formRef = useRef<HTMLFormElement>(null);
+    const { getToken } = useRecaptcha();
 
     const {
         register,
@@ -68,10 +70,12 @@ export default function ContactForm() {
 
         setStatus("sending");
         try {
+            const recaptchaToken = await getToken("contact_form");
+
             const res = await fetch("/api/contact", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
+                body: JSON.stringify({ ...data, recaptchaToken }),
             });
             if (!res.ok) throw new Error();
             setStatus("sent");
@@ -258,6 +262,18 @@ export default function ContactForm() {
                 {isSending && <SpinnerIcon className="size-4 animate-spin" />}
                 {isSending ? "Sending…" : "Send Message"}
             </button>
+
+            <p className="mt-4 text-xs text-black">
+                This site is protected by reCAPTCHA and the Google{" "}
+                <a href="https://policies.google.com/privacy" className="underline" target="_blank" rel="noopener noreferrer">
+                    Privacy Policy
+                </a>{" "}
+                and{" "}
+                <a href="https://policies.google.com/terms" className="underline" target="_blank" rel="noopener noreferrer">
+                    Terms of Service
+                </a>{" "}
+                apply.
+            </p>
         </form>
     );
 }

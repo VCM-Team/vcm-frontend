@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { verifyRecaptcha } from "@/src/shared/lib/verify-recaptcha";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -33,6 +34,22 @@ const SUPPORT_LABELS: Record<string, string> = {
     "not-sure": "Not Sure Yet",
 };
 
+// Escapa los datos del usuario antes de meterlos en el HTML del correo
+const escapeHtml = (value: unknown) =>
+    String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+// Escapa cada elemento de una lista y los une con comas
+const joinSafe = (list: unknown, labels?: Record<string, string>) =>
+    (Array.isArray(list) ? list : [])
+        .map((item) => escapeHtml(labels?.[String(item)] ?? item))
+        .join(", ");
+
+// value ya viene escapado o es HTML controlado por nosotros
 const row = (label: string, value: string) => `
     <tr>
         <td style="padding:10px 0; border-bottom:1px solid #E7E2D8; width:180px; color:#6B6355; vertical-align:top;">${label}</td>
@@ -43,11 +60,27 @@ export async function POST(req: Request) {
     try {
         const d = await req.json();
 
+        const humanOk = await verifyRecaptcha(d?.recaptchaToken, "book_demo");
+
+        if (!humanOk) {
+            return NextResponse.json(
+                { error: "Verification failed" },
+                { status: 400 },
+            );
+        }
+
         const fullName = `${d.firstName ?? ""} ${d.lastName ?? ""}`.trim();
+
+        const safeName = escapeHtml(fullName);
+        const safeCompany = escapeHtml(d.company);
+        const safeEmail = escapeHtml(d.email);
+        const safePhone = escapeHtml(d.phone);
+        const safeSource = escapeHtml(d.source);
 
         await resend.emails.send({
             from: "VCM <notifications@team.discovervcm.com>",
             to: process.env.NOTIFICATION_EMAIL || "dtalledo@advancedteamelite.com",
+            replyTo: typeof d.email === "string" ? d.email : undefined,
             subject: `New Discovery Call Request: ${fullName}`,
             html: `
                 <div style="background:#F0F0F0; padding:24px 0; font-family:Helvetica, Arial, sans-serif;">
@@ -66,23 +99,23 @@ export async function POST(req: Request) {
 
                                 <p style="margin:0 0 8px; font-size:12px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:#6B6355;">Contact</p>
                                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:14px;">
-                                    ${row("Name", fullName)}
-                                    ${row("Company", d.company)}
-                                    ${row("Email", `<a href="mailto:${d.email}" style="color:#171717;">${d.email}</a>`)}
-                                    ${row("Phone", `<a href="tel:${d.phone}" style="color:#171717;">${d.phone}</a>`)}
+                                    ${row("Name", safeName)}
+                                    ${row("Company", safeCompany)}
+                                    ${row("Email", `<a href="mailto:${safeEmail}" style="color:#171717;">${safeEmail}</a>`)}
+                                    ${row("Phone", `<a href="tel:${safePhone}" style="color:#171717;">${safePhone}</a>`)}
                                     ${row("SMS consent", d.smsConsent ? "Yes" : "No")}
                                 </table>
 
                                 <p style="margin:28px 0 8px; font-size:12px; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:#6B6355;">Assessment</p>
                                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:14px;">
-                                    ${row("Annual revenue", REVENUE_LABELS[d.revenue] ?? d.revenue)}
-                                    ${row("Years in business", TENURE_LABELS[d.tenure] ?? d.tenure)}
-                                    ${row("Territories", (d.territories ?? []).join(", "))}
-                                    ${row("Support needed", (d.support ?? []).map((s: string) => SUPPORT_LABELS[s] ?? s).join(", "))}
+                                    ${row("Annual revenue", escapeHtml(REVENUE_LABELS[d.revenue] ?? d.revenue))}
+                                    ${row("Years in business", escapeHtml(TENURE_LABELS[d.tenure] ?? d.tenure))}
+                                    ${row("Territories", joinSafe(d.territories))}
+                                    ${row("Support needed", joinSafe(d.support, SUPPORT_LABELS))}
                                     ${row("Uses a CRM", d.usesCrm === true ? "Yes" : d.usesCrm === false ? "No" : "—")}
-                                    ${row("Platforms", (d.platforms ?? []).join(", "))}
-                                    ${row("Timeline", TIMELINE_LABELS[d.timeline] ?? d.timeline)}
-                                    ${row("Found us via", d.source)}
+                                    ${row("Platforms", joinSafe(d.platforms))}
+                                    ${row("Timeline", escapeHtml(TIMELINE_LABELS[d.timeline] ?? d.timeline))}
+                                    ${row("Found us via", safeSource)}
                                 </table>
                             </td>
                         </tr>
