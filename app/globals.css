@@ -148,6 +148,10 @@ html {
   scroll-padding-top: var(--spacing-header);
 }
 
+.grecaptcha-badge {
+  
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
